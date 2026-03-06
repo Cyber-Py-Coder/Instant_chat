@@ -1,0 +1,90 @@
+/* Reset */
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Roboto', sans-serif; }
+
+body {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #128C7E, #25D366);
+}
+
+/* Card */
+.auth-container {
+    width: 100%;
+    max-width: 400px;
+    padding: 20px;
+}
+.auth-card {
+    background: #fff;
+    border-radius: 15px;
+    padding: 30px 25px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    text-align: center;
+    animation: fadeIn 0.7s ease;
+}
+.auth-card h2 {
+    margin-bottom: 10px;
+    color: #128C7E;
+}
+.auth-card p {
+    color: #555;
+    margin-bottom: 20px;
+}
+
+/* Inputs */
+.input-group {
+    margin-bottom: 15px;
+}
+.input-group input {
+    width: 100%;
+    padding: 12px 15px;
+    border-radius: 25px;
+    border: 1px solid #ccc;
+    outline: none;
+    transition: 0.3s;
+}
+.input-group input:focus {
+    border-color: #128C7E;
+    box-shadow: 0 0 5px rgba(18,140,126,0.5);
+}
+
+/* Button */
+.btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 25px;
+    background: #128C7E;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+.btn:hover {
+    background: #25D366;
+}
+
+/* Footer */
+.auth-footer {
+    margin-top: 15px;
+    font-size: 14px;
+}
+.auth-footer a {
+    color: #128C7E;
+    text-decoration: none;
+}
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+/* Animation */
+@keyframes fadeIn {
+    from {opacity: 0; transform: translateY(-20px);}
+    to {opacity: 1; transform: translateY(0);}
+}
+
+/* Responsive */
+@media(max-width: 480px){
+    .auth-card { padding: 25px 15px; }
+}

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Instant Chat</title>
+<style>
+  /* Basic styling */
+  body, html {
+    margin: 0; height: 100%; font-family: Arial, sans-serif;
+  }
+  a{
+    text-align: right; 
+    margin-top: -40px;
+    text-decoration: none;
+    color: white;
+    }
+  #container {
+    display: flex; height: 100vh;
+  }
+  #sidebar {
+    width: 300px; background: #00695c; color: white; display: flex; flex-direction: column; padding: 15px;
+  }
+  #sidebar h2 {
+    margin: 0 0 10px 0;
+  }
+  #searchInput {
+    padding: 8px 10px; border-radius: 20px; border: none; margin-bottom: 10px; font-size: 1rem;
+  }
+  #userList {
+    flex-grow: 1; overflow-y: auto;
+  }
+  .userItem {
+    padding: 10px; cursor: pointer; border-radius: 10px;
+    margin-bottom: 5px; background: #004d40;
+  }
+  .userItem.online {
+    background: #00796b;
+  }
+  .userItem:hover {
+    background: #004d40;
+  }
+  .userItem.selected {
+    background: #004d40;
+    font-weight: bold;
+  }
+  #chatArea {
+    flex-grow: 1; display: flex; flex-direction: column;
+  }
+  #chatHeader {
+    background: #004d40; color: white; padding: 15px; font-weight: bold;
+  }
+  #messages {
+    flex-grow: 1; padding: 20px; background: #f9f9f9; overflow-y: auto;
+  }
+  .message {
+    margin-bottom: 10px;
+  }
+  .message.you {
+    text-align: right;
+    font-weight: bold;
+  }
+  #typingIndicator {
+    height: 20px; padding-left: 20px; color: #666;
+  }
+  #inputArea {
+    display: flex; padding: 10px; background: #eee;
+  }
+  #messageInput {
+    flex-grow: 1; border-radius: 20px; border: 1px solid #ccc; padding: 10px 15px; font-size: 1rem;
+  }
+  #messageInput:disabled {
+    background: #ddd;
+  }
+  #sendBtn {
+    margin-left: 10px; background: #00695c; color: white; border: none; padding: 10px 20px; border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #sendBtn:disabled {
+    background: #80cbc4;
+    cursor: not-allowed;
+
+
+  }
+</style>
+</head>
+<body>
+
+<div id="container">
+  <div id="sidebar">
+    <h2>Instant Chat</h2> <a href="/logout" class="log"><h2>Logout</h2></a>
+    <input id="searchInput" placeholder="Search users..." autocomplete="off" />
+    <div id="userList"></div>
+  </div>
+  <div id="chatArea">
+    <div id="chatHeader">Select a user</div>
+    <div id="messages"></div>
+    <div id="typingIndicator"></div>
+    <div id="inputArea">
+      <input type="text" id="messageInput" placeholder="Select user to chat" disabled />
+      <button id="sendBtn" disabled>Send</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+<script>
+  const username = "{{ username }}"; // passed from Flask
+  const socket = io();
+
+  let selectedUser = null;
+  let typingTimeout = null;
+
+  // Elements
+  const searchInput = document.getElementById("searchInput");
+  const userList = document.getElementById("userList");
+  const chatHeader = document.getElementById("chatHeader");
+  const messages = document.getElementById("messages");
+  const typingIndicator = document.getElementById("typingIndicator");
+  const messageInput = document.getElementById("messageInput");
+  const sendBtn = document.getElementById("sendBtn");
+
+  // Join socket room for this user
+  socket.emit("join", { username });
+
+  // Search users
+  function fetchUsers(query) {
+    fetch("/search", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query})
+    })
+    .then(res => res.json())
+    .then(data => {
+      userList.innerHTML = "";
+      data.forEach(([name, online]) => {
+        const div = document.createElement("div");
+        div.classList.add("userItem");
+        if (online) div.classList.add("online");
+        div.textContent = name;
+        div.onclick = () => selectUser(name, online, div);
+        userList.appendChild(div);
+      });
+    });
+  }
+
+  // Select user to chat
+  function selectUser(name, online, element) {
+    selectedUser = name;
+    chatHeader.textContent = name + (online ? " (Online)" : " (Offline)");
+
+    // Highlight selected user
+    Array.from(userList.children).forEach(child => {
+      child.classList.remove("selected");
+    });
+    element.classList.add("selected");
+
+    // Enable or disable input based on online status
+    if (online) {
+      messageInput.disabled = false;
+      sendBtn.disabled = false;
+      messageInput.placeholder = "Type a message...";
+    } else {
+      messageInput.disabled = true;
+      sendBtn.disabled = true;
+      messageInput.placeholder = "User is offline. Cannot send messages.";
+    }
+
+    messages.innerHTML = "<p style='color:#666'>No messages yet with " + name + ".</p>";
+  }
+
+  // Search as you type
+  searchInput.addEventListener("input", () => {
+    const val = searchInput.value.trim();
+    if (val.length === 0) {
+      userList.innerHTML = "";
+      chatHeader.textContent = "Select a user";
+      messages.innerHTML = "";
+      messageInput.disabled = true;
+      sendBtn.disabled = true;
+      messageInput.placeholder = "Select user to chat";
+      return;
+    }
+    fetchUsers(val);
+  });
+
+  // Send message
+  sendBtn.addEventListener("click", () => {
+    const msg = messageInput.value.trim();
+    if (!msg || !selectedUser) return;
+    socket.emit("send_message", {
+      from: username,
+      to: selectedUser,
+      message: msg
+    });
+    messageInput.value = "";
+  });
+
+  // Show received message
+  socket.on("receive_message", (data) => {
+    if (data.from === selectedUser || data.from === username) {
+      const div = document.createElement("div");
+      div.classList.add("message");
+      if (data.from === username) div.classList.add("you");
+      div.innerHTML = `<strong>${data.from === username ? "You" : data.from}:</strong> ${data.message}`;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+  });
+
+  // Typing indicator
+  messageInput.addEventListener("input", () => {
+    if (!selectedUser) return;
+    socket.emit("typing", { from: username, to: selectedUser });
+  });
+
+  socket.on("typing", (data) => {
+    if (data.from === selectedUser) {
+      typingIndicator.textContent = data.from + " is typing...";
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => {
+        typingIndicator.textContent = "";
+      }, 2000);
+    }
+  });
+</script>
+
+</body>
+</html>
